@@ -22,4 +22,8 @@ Use the sun icon in the menu bar to enable/disable the assertion and choose a de
 
 Copy `KeepAwakeLock.app` to `/Applications`. The build is ad-hoc signed by default, so macOS asks for the Accessibility permission again after each rebuild. To keep it, sign with your own certificate: `SIGN_IDENTITY="<certificate name or SHA-1>" ./build-app.sh`.
 
+## License
+
+MIT, see [LICENSE](LICENSE).
+
 The app registers itself as a login item the first time it runs from an Applications folder, so it starts at login. Use **Launch at login** in the menu (or System Settings > General > Login Items) to turn that off.
