@@ -1,0 +1,10 @@
+.DS_Store
+.build/
+.build-cache/
+.clang-cache/
+.direct-build-cache/
+.typecheck-cache/
+.swiftpm/
+dist/
+/KeepAwakeLock
+*.zip
