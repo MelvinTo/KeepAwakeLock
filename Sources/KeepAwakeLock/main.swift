@@ -37,6 +37,7 @@ struct KeepAwakeLockApp: App {
                 Text("30 minutes").tag(30)
                 Text("1 hour").tag(60)
                 Text("2 hours").tag(120)
+                Text("Never").tag(AppModel.neverShowOverlay)
             }
 
             Button("Show lock-style screen now") { model.showOverlay() }
@@ -85,6 +86,8 @@ enum AppInfo {
 @MainActor
 final class AppModel: ObservableObject {
     @Published var isEnabled = false
+    /// `delayMinutes` value meaning the overlay never appears on its own.
+    static let neverShowOverlay = 0
     @Published var delayMinutes = 30 {
         // Apply a newly chosen delay right away instead of after the current countdown.
         didSet {
@@ -119,6 +122,12 @@ final class AppModel: ObservableObject {
         ProcessInfo.processInfo.disableSuddenTermination()
         LoginItem.enableOnFirstLaunch()
         launchAtLogin = LoginItem.isEnabled
+        // Resolution changed, or a display was connected, removed or rearranged.
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.rebuildOverlayWindows() }
+        }
         // Keep the Mac awake as soon as the app launches; the menu can turn it off.
         start()
     }
@@ -156,6 +165,8 @@ final class AppModel: ObservableObject {
 
     private func scheduleOverlay() {
         timer?.invalidate()
+        timer = nil
+        guard delayMinutes != Self.neverShowOverlay else { return }
         let overlayTimer = Timer(timeInterval: TimeInterval(delayMinutes * 60), repeats: false) { [weak self] _ in
             Task { @MainActor in self?.showOverlay() }
         }
@@ -231,8 +242,18 @@ final class AppModel: ObservableObject {
     }
 
     func showOverlay() {
-        guard isEnabled, overlayWindows.isEmpty else { return }
+        guard isEnabled, !overlayVisible else { return }
         overlayVisible = true
+        rebuildOverlayWindows()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Covers every current display with one overlay window each.
+    private func rebuildOverlayWindows() {
+        guard overlayVisible else { return }
+        // Closed only after the new windows are up, so the desktop never shows through.
+        let oldWindows = overlayWindows
+        overlayWindows = []
         for screen in NSScreen.screens {
             let window = NSWindow(
                 contentRect: screen.frame,
@@ -244,6 +265,9 @@ final class AppModel: ObservableObject {
             // The array owns the window. Without this, close() releases it a second
             // time and the app crashes when the overlay is dismissed.
             window.isReleasedWhenClosed = false
+            // The initializer reads contentRect relative to `screen`; set the global frame
+            // so displays away from the origin are covered too.
+            window.setFrame(screen.frame, display: false)
             window.level = .screenSaver
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
             window.isOpaque = true
@@ -252,7 +276,7 @@ final class AppModel: ObservableObject {
             window.makeKeyAndOrderFront(nil)
             overlayWindows.append(window)
         }
-        NSApp.activate(ignoringOtherApps: true)
+        oldWindows.forEach { $0.close() }
     }
 
     private func lockAndDismissOverlay() {
