@@ -12,7 +12,7 @@ Requires macOS 14 or later and Swift 6:
 swift run
 ```
 
-Use the sun icon in the menu bar to enable/disable the assertion and choose a delay. Changing the delay restarts the countdown with the new value.
+Use the sun icon in the menu bar to enable/disable the assertion and choose a delay. Changing the delay restarts the countdown with the new value; **Never** keeps the Mac awake without showing the overlay automatically (**Show lock-style screen now** still works).
 
 ## Build the app
 
