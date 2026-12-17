@@ -22,6 +22,12 @@ Use the sun icon in the menu bar to enable/disable the assertion and choose a de
 
 Copy `KeepAwakeLock.app` to `/Applications`. The build is ad-hoc signed by default, so macOS asks for the Accessibility permission again after each rebuild. To keep it, sign with your own certificate: `SIGN_IDENTITY="<certificate name or SHA-1>" ./build-app.sh`.
 
+## Updates
+
+Published copies check `http://192.168.200.32:8080/` shortly after launch and every six hours, and install a later build by themselves: the app reopens with the same settings, and waits if the lock-style screen is showing. Turn this off with **Update automatically**, or use **Check for updates now**. macOS asks once for the Local Network permission, which checking needs. The server is plain HTTP, so an update is installed only if it is signed by the developer's team. Ad-hoc and `swift run` builds do not update.
+
+To publish, raise `CFBundleVersion` in `Info.plist` and run `./publish.sh`.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

@@ -46,10 +46,25 @@ struct KeepAwakeLockApp: App {
             Divider()
             Toggle("Launch at login", isOn: $model.launchAtLogin)
             Button("About Keep Awake Lock") { AppInfo.showAboutPanel() }
-            Text(AppInfo.versionDescription)
+            UpdateMenuItems(updater: model.updater)
             Button("Quit Keep Awake") { NSApp.terminate(nil) }
         }
         .menuBarExtraStyle(.menu)
+    }
+}
+
+private struct UpdateMenuItems: View {
+    @ObservedObject var updater: Updater
+
+    var body: some View {
+        if updater.isAvailable {
+            Toggle("Update automatically", isOn: $updater.isAutomatic)
+            Button(updater.isChecking ? "Checking for updates…" : "Check for updates now") {
+                Task { await updater.check() }
+            }
+            .disabled(updater.isChecking)
+        }
+        Text([AppInfo.versionDescription, updater.status].compactMap { $0 }.joined(separator: " · "))
     }
 }
 
@@ -98,6 +113,8 @@ final class AppModel: ObservableObject {
         didSet { configureCursorNudging() }
     }
     @Published private(set) var overlayVisible = false
+    let updater = Updater()
+    private static let resumeKey = "resumeAfterUpdate"
     private var assertion: IOPMAssertionID = 0
     private var timer: Timer?
     private var cursorTimer: Timer?
@@ -128,8 +145,26 @@ final class AppModel: ObservableObject {
         ) { [weak self] _ in
             Task { @MainActor in self?.rebuildOverlayWindows() }
         }
+        updater.canRelaunch = { [weak self] in self?.overlayVisible != true }
+        updater.willRelaunch = { [weak self] in self?.saveStateForUpdate() }
+        updater.start()
         // Keep the Mac awake as soon as the app launches; the menu can turn it off.
-        start()
+        // After an update, carry on as before it instead.
+        if restoreStateAfterUpdate() { start() }
+    }
+
+    private func saveStateForUpdate() {
+        UserDefaults.standard.set(
+            ["enabled": isEnabled, "delay": delayMinutes, "nudging": cursorNudgingEnabled], forKey: Self.resumeKey)
+    }
+
+    /// Returns whether to keep the Mac awake.
+    private func restoreStateAfterUpdate() -> Bool {
+        guard let state = UserDefaults.standard.dictionary(forKey: Self.resumeKey) else { return true }
+        UserDefaults.standard.removeObject(forKey: Self.resumeKey)
+        delayMinutes = state["delay"] as? Int ?? delayMinutes
+        cursorNudgingEnabled = state["nudging"] as? Bool ?? cursorNudgingEnabled
+        return state["enabled"] as? Bool ?? true
     }
 
     func toggle() {
@@ -287,6 +322,8 @@ final class AppModel: ObservableObject {
         configureCursorNudging()
 
         SessionLock.lockNow()
+        // An update that arrived while the overlay was showing.
+        updater.installIfReady()
     }
 }
 

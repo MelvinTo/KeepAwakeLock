@@ -22,7 +22,7 @@ mkdir -p "$app/Contents/MacOS"
 
 swiftc -O -parse-as-library -target arm64-apple-macos14 \
     -module-cache-path "$stage/module-cache" \
-    "$here/Sources/KeepAwakeLock/main.swift" -o "$app/Contents/MacOS/KeepAwakeLock"
+    "$here"/Sources/KeepAwakeLock/*.swift -o "$app/Contents/MacOS/KeepAwakeLock"
 /bin/cp -X "$here/Info.plist" "$app/Contents/Info.plist"
 xattr -cr "$app"
 
